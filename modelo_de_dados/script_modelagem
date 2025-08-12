@@ -1,0 +1,99 @@
+// ====================================================================
+//  Star Schema · Beverage BI  –  Camadas Silver & Gold
+//  --------------------------------------------------------------------
+//  ▸ Dimensões SCD-2 com histórico (_hash_src / effective_* / is_current)
+//  ▸ Fato append-only particionada (YEAR, MONTH)
+//  ▸ Quatro marts Gold (“wide table”) prontos para BI / dashboards
+// ====================================================================
+
+// ─────────────────── DIMENSÕES (Silver) ────────────────────
+
+// 1. Marca / Sabor
+Table dim_brand [note: 'Catálogo de marcas; altera ções geram novas versões (SCD-2).'] {
+  brand_sk        bigint    [pk, note: 'Surrogate key gerada no ETL – sem significado de negócio']
+  ce_brand_flvr   bigint             [note: 'Código interno de sabor / variante da ABI']
+  brand_nm        varchar            [note: 'Nome da marca (ex.: LEMON)']
+
+  _hash_src       char(32)           [note: 'MD5 de ce_brand_flvr + brand_nm – facilita detectar mudanças']
+  effective_from  date              [note: 'Data em que a versão passou a valer']
+  effective_to    date              [note: 'Data limite de validade (9999-12-31 = vigente)']
+  is_current      boolean           [note: 'true quando a linha é a versão atual']
+}
+
+// 2. Canal de Venda
+Table dim_trade_channel [note: 'Hierarquia de canais (detalhe ➜ grupo ➜ tipo). Também SCD-2.'] {
+  channel_sk        bigint   [pk, note: 'Surrogate key gerada no ETL']
+  trade_chnl_desc   varchar          [note: 'Descrição detalhada (p.ex. SPORT VENUE)']
+  trade_group_desc  varchar          [note: 'Agrupamento (ENTERTAINMENT, GROCERY, etc.)']
+  trade_type_desc   varchar          [note: 'Tipo alto nível – ON-PREMISE, OFF-PREMISE, DIGITAL…']
+
+  _hash_src         char(32)         [note: 'MD5 das três colunas de negócio']
+  effective_from    date             [note: 'Início de vigência']
+  effective_to      date             [note: 'Fim da vigência (9999-12-31 = atual)']
+  is_current        boolean          [note: 'Linha vigente = true']
+}
+
+// 3. Calendário
+Table dim_date [note: 'Calendário contínuo gerado pelo ETL; evita buracos em análises de tempo.'] {
+  date_sk   bigint  [pk, note: 'Chave substituta incremental (1…N)']
+  date      date             [note: 'Data completa (YYYY-MM-DD)']
+  year      int              [note: 'Ano numérico (YYYY)']
+  month     int              [note: 'Mês (1-12)']
+  day       int              [note: 'Dia do mês (1-31)']
+  quarter   int              [note: 'Trimestre (1-4)']
+  weekday   varchar          [note: 'Nome do dia da semana (Monday…Sunday)']
+}
+
+// ───────────────────  FATO  (Silver)  ───────────────────────
+Table fact_sales [note: 'Valor vendido de uma marca em um canal em determinada data. Append-only.'] {
+  // — Foreign Keys —
+  date_sk     bigint [ref: > dim_date.date_sk,           note: 'FK para Dimensão Data']
+  brand_sk    bigint [ref: > dim_brand.brand_sk,         note: 'FK para versão vigente da marca']
+  channel_sk  bigint [ref: > dim_trade_channel.channel_sk, note: 'FK para versão vigente do canal']
+
+  // — Atributos degenerate —
+  region      varchar [note: 'Região de operação (BTLR_ORG_LVL_C_DESC)']
+  chnl_group  varchar [note: 'Macro-grupo de canal (CHNL_GROUP)']
+  pkg_cat     varchar [note: 'Categoria da embalagem (PKG_CAT)']
+
+  // — Métrica —
+  volume_usd  double  [note: 'Valor de venda em dólares americanos']
+
+  // — Colunas de partição física (Delta) —
+  year        int     [note: 'Ano da transação – partição']
+  month       int     [note: 'Mês da transação – partição']
+}
+
+// ───────────────────  MARTS GOLD  ──────────────────────────
+
+// KPI 1 – Top-3 grupos de canal por região
+Table agg_top3_trade_group_region [note: 'Top-3 grupos de canal (trade_group_desc) por região, ordenado por SALES_USD.'] {
+  region            varchar [note: 'Região de operação']
+  trade_group_desc  varchar [note: 'Grupo de canal']
+  sales_usd         double  [note: 'Valor vendido em US$ na região / grupo']
+  rank_reg          int     [note: 'Posição (1 = maior venda da região)']
+}
+
+// KPI 2 – Vendas mensais por marca
+Table agg_monthly_brand [note: 'Vendas (US$) agregadas por ano / mês / marca.'] {
+  year       int    [note: 'Ano']
+  month      int    [note: 'Mês']
+  brand_sk   bigint [ref: > dim_brand.brand_sk, note: 'Marca (versão corrente no fechamento do mês)']
+  sales_usd  double [note: 'Valor vendido no mês']
+}
+
+// KPI 3 – Marca de menor venda por região
+Table agg_lowest_brand_region [note: 'Marca com menor volume US$ em cada região.'] {
+  region     varchar [note: 'Região de operação']
+  brand_sk   bigint  [ref: > dim_brand.brand_sk, note: 'Marca de menor venda na região']
+  sales_usd  double  [note: 'Valor vendido pela marca na região']
+}
+
+// KPI 4 – Crescimento MoM (%)
+Table agg_mom_growth [note: 'Crescimento mês-a-mês por marca (percentual).'] {
+  year            int    [note: 'Ano']
+  month           int    [note: 'Mês']
+  brand_sk        bigint [ref: > dim_brand.brand_sk, note: 'Marca']
+  sales_usd       double [note: 'Venda no mês (US$)']
+  mom_growth_pct  double [note: '((mês atual – mês anterior) / mês anterior) × 100, arred. 2 casas']
+}
