@@ -1,5 +1,9 @@
 # Who pays for a shared cluster?
 
+[![Shared compute tests](https://github.com/vinygontijo/arquitetura-medallion-databricks/actions/workflows/lakehouse-chargeback.yml/badge.svg?branch=main)](https://github.com/vinygontijo/arquitetura-medallion-databricks/actions/workflows/lakehouse-chargeback.yml)
+
+[Interval SQL](segments.sql) · [Allocation logic](chargeback.py) · [Spark comparison](spark_check.py) · [Tests](test_chargeback.py)
+
 Two jobs each ran for 40 minutes on the same cluster. Risk used it alone for the first ten minutes. Treasury joined with three times the weight. The bill covers one hour, including ten minutes when neither team ran anything.
 
 A split by job duration would make those two teams look identical. The allocation below puts their charges at **USD 35.00 and USD 60.01**. It also leaves the cost of missing tags and idle capacity visible.
@@ -17,7 +21,7 @@ python chargeback.py --json
 python -m unittest -v
 ```
 
-The first command prints the current report and identifies the invoice lines affected since the previous close.
+The first command prints the current report and identifies the invoice lines affected since the previous close. For a first run, set `--changed-since 2026-06-01T00:00:00Z`. That baseline predates every invoice, so all three lines appear in the replay scope.
 
 ```text
 Replay scope   compute-42, compute-73
@@ -59,7 +63,7 @@ Expected output on the bundled data is `Matched 3 lines, 2 currencies and 2 affe
 
 ## Data contract and Databricks notes
 
-The CSVs are immutable revision histories. Select the highest positive revision per ID published by the inclusive cutoff. All timestamps use UTC seconds and half-open intervals `[start, end)`. A replacement charge supersedes the prior price. A credit has its own ID. Use signed integer cents in USD or BRL. Team slugs are lowercase, weights are positive integers up to 1,000,000 and a blank tag maps to `untagged`. Reserve `idle` for empty intervals.
+The CSVs are immutable revision histories. Select the highest positive revision per ID published by the inclusive cutoff. All timestamps use UTC seconds and half-open intervals `[start, end)`. A replacement charge supersedes the prior price. A credit has its own ID. Use signed 64-bit integer cents in USD or BRL. Revision numbers must also fit a signed 64-bit integer. Team slugs are lowercase, weights are positive integers up to 1,000,000 and a blank tag maps to `untagged`. Reserve `idle` for empty intervals.
 
 The two SQL files target common SQLite and Spark SQL syntax. For a Databricks port, expose validated Delta snapshots as views with these columns.
 

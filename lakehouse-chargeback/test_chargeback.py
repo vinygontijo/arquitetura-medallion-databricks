@@ -8,12 +8,26 @@ from fractions import Fraction
 from pathlib import Path
 
 from chargeback import ROOT, affected, allocate, apportion, reconcile, report, split
-from snapshot import Bill, Run, seconds, snapshot
+from snapshot import Bill, Run, integer, seconds, snapshot
 
 EXAMPLE = ROOT / "examples"
 
 
 class BillingTests(unittest.TestCase):
+    def test_first_run_includes_every_line(self):
+        before_first_invoice = seconds("2026-06-01T00:00:00Z")
+        current = report(EXAMPLE, since=before_first_invoice)
+        self.assertEqual(current["affected_lines"], ["compute-42", "compute-73", "credit-42"])
+        with self.assertRaisesRegex(ValueError, "no published invoice lines"):
+            report(EXAMPLE, cutoff=before_first_invoice)
+
+    def test_csv_integers_share_the_spark_long_range(self):
+        for value in (-(2**63), 2**63 - 1):
+            self.assertEqual(integer(str(value)), value)
+        for value in (-(2**63) - 1, 2**63):
+            with self.assertRaisesRegex(ValueError, "signed 64-bit"):
+                integer(str(value))
+
     def test_corrected_invoice_with_scoped_credit(self):
         data = report(EXAMPLE)
         line = {x["line_id"]: x for x in data["lines"]}
@@ -44,6 +58,8 @@ class BillingTests(unittest.TestCase):
         cases = [
             ("charges", "15001", "15002", "conflicting revision"),
             ("charges", "15001", "150.01", "integer"),
+            ("charges", "15001", str(2**63), "signed 64-bit"),
+            ("runs", "score-cards,1,", f"score-cards,{2**63},", "signed 64-bit"),
             ("charges", "10:00:00", "09:00:00", "interval"),
             ("charges", "USD", "EUR", "currencies"),
             ("runs", "risk", "idle", "team"),

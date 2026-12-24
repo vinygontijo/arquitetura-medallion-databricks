@@ -125,7 +125,7 @@ def report(folder: Path, cutoff: int | None = None, since: int | None = None) ->
     }
     if since is not None:
         data["baseline"] = utc(since)
-        data["affected_lines"] = affected(snapshot(folder, since), (bills, runs))
+        data["affected_lines"] = affected(snapshot(folder, since, allow_empty=True), (bills, runs))
     return data
 
 

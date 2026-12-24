@@ -1,4 +1,10 @@
-# Beverage sales analytics on Azure Databricks
+# Databricks engineering · Sales analytics and shared compute costs
+
+[![Shared compute tests](https://github.com/vinygontijo/arquitetura-medallion-databricks/actions/workflows/lakehouse-chargeback.yml/badge.svg?branch=main)](https://github.com/vinygontijo/arquitetura-medallion-databricks/actions/workflows/lakehouse-chargeback.yml)
+
+[Sales pipeline](#beverage-sales-on-azure-databricks) · [Cluster cost allocation](./lakehouse-chargeback) · [Azure deployment](#run-on-azure)
+
+## Beverage sales on Azure Databricks
 
 Which brand grew fastest in February, and which added the most sales in dollars? This project answers both questions with a three-stage **PySpark** workflow on **Azure Databricks**. It turns sales records and a channel lookup into a dimensional model and four **Delta Lake** tables. **Terraform** defines the workspace, compute, notebook deployment and daily job.
 
@@ -6,7 +12,11 @@ Which brand grew fastest in February, and which added the most sales in dollars?
 
 ## [How much did each team spend on shared compute?](./lakehouse-chargeback)
 
-The [companion FinOps project](./lakehouse-chargeback) follows the bill for a shared cluster. Two jobs ran for 40 minutes each, yet one owes USD 35.00 and the other USD 60.01. Replay a credit, a price correction and a missing tag using synthetic billing records, then check that Spark and SQLite agree. The example runs locally without deploying infrastructure.
+The [companion FinOps project](./lakehouse-chargeback) follows the bill for a shared cluster. Two jobs ran for 40 minutes each, yet one owes USD 35.00 and the other USD 60.01. Replay a credit, a price correction and a missing tag using synthetic billing records, then check that Spark and SQLite agree. From the repository root, run the example locally with Python 3.10+. No cloud account is needed.
+
+```sh
+python lakehouse-chargeback/chargeback.py --changed-since 2026-06-03T23:59:59Z
+```
 
 [![Allocation by time and workload weight](./lakehouse-chargeback/allocation.svg)](./lakehouse-chargeback)
 

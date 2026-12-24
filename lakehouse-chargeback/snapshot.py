@@ -24,7 +24,10 @@ def utc(s: int) -> str:
 def integer(value: str) -> int:
     if not re.fullmatch(r"-?[0-9]+", value):
         raise ValueError(f"expected an integer, got {value!r}")
-    return int(value)
+    number = int(value)
+    if not -(2**63) <= number < 2**63:
+        raise ValueError("expected a signed 64-bit integer")
+    return number
 
 
 @dataclass(frozen=True)
@@ -91,9 +94,11 @@ def _read(path: Path, cutoff: int | None, *, billing: bool) -> dict:
     return selected
 
 
-def snapshot(folder: Path, cutoff: int | None = None) -> tuple[dict[str, Bill], dict[str, Run]]:
+def snapshot(
+    folder: Path, cutoff: int | None = None, *, allow_empty: bool = False
+) -> tuple[dict[str, Bill], dict[str, Run]]:
     bills = _read(folder / "charges.csv", cutoff, billing=True)
     runs = _read(folder / "runs.csv", cutoff, billing=False)
-    if not bills:
+    if not bills and not allow_empty:
         raise ValueError("no published invoice lines at the selected cutoff")
     return bills, runs

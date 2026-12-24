@@ -46,7 +46,7 @@ def check(spark, folder: Path, baseline: int):
     session.conf.set("spark.sql.shuffle.partitions", "2")
     current = snapshot(folder)
     stage(session, current)
-    stage(session, snapshot(folder, baseline), "old_")
+    stage(session, snapshot(folder, baseline, allow_empty=True), "old_")
     segments = session.sql((ROOT / "segments.sql").read_text(encoding="utf-8"))
     prices = session.table("bills").selectExpr(
         "line_id", "revision", "cluster", "start_s AS bill_start", "end_s AS bill_end",
