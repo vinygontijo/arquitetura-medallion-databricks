@@ -4,7 +4,15 @@ Which brand grew fastest in February, and which added the most sales in dollars?
 
 [Explore the notebooks](./notebooks) · [View the data model](./modelo_de_dados/modelagem.png) · [Inspect the workflow](./modules/databricks-jobs/main.tf)
 
-## What the sample shows
+## [How much did each team spend on shared compute?](./lakehouse-chargeback)
+
+The [companion FinOps project](./lakehouse-chargeback) follows the bill for a shared cluster. Two jobs ran for 40 minutes each, yet one owes USD 35.00 and the other USD 60.01. Replay a credit, a price correction and a missing tag using synthetic billing records, then check that Spark and SQLite agree. The example runs locally without deploying infrastructure.
+
+[![Allocation by time and workload weight](./lakehouse-chargeback/allocation.svg)](./lakehouse-chargeback)
+
+[Run the example](./lakehouse-chargeback/README.md) · [Interval SQL](./lakehouse-chargeback/segments.sql) · [Spark comparison](./lakehouse-chargeback/spark_check.py) · [Test cases](./lakehouse-chargeback/test_chargeback.py)
+
+## What the sales sample shows
 
 **STRAWBERRY** led percentage growth at **9.37%**. **LEMON** added the most dollars, with a **$45,095.63** increase over January.
 
@@ -137,6 +145,7 @@ After testing, review the resources in your sandbox. Retire the workload before 
 
 | Path | Contents |
 | --- | --- |
+| [lakehouse-chargeback](./lakehouse-chargeback) | Standalone shared compute cost allocation in Python, SQL and PySpark |
 | [data/raw](./data/raw) | Sales records and trade channel classifications |
 | [notebooks](./notebooks) | PySpark ingestion, dimensional modeling and KPI calculations |
 | [modelo_de_dados](./modelo_de_dados) | Model diagram and [schema definition](./modelo_de_dados/script_modelagem) |
